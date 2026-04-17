@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🖥️ Viewer — Watch Live Screen</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@400;600;700;900&display=swap');
+
+  :root {
+    --bg: #04080f;
+    --surface: #080e18;
+    --card: #0c1220;
+    --border: #141e30;
+    --accent: #00c6ff;
+    --accent2: #0072ff;
+    --glow: rgba(0,198,255,0.18);
+    --text: #e8f0fe;
+    --muted: #3d5068;
+    --green: #00ffaa;
+    --red: #ff4466;
+    --orange: #ffaa00;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh; overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 70% 50% at 50% -5%, rgba(0,114,255,0.1) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 5% 90%, rgba(0,198,255,0.06) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .wrap {
+    position: relative; z-index: 1;
+    max-width: 900px; margin: 0 auto;
+    padding: 28px 20px 50px;
+  }
+
+  /* Header */
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 28px;
+    animation: slideDown 0.5s ease both;
+  }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .header-left { display: flex; align-items: center; gap: 14px; }
+
+  .icon-box {
+    width: 50px; height: 50px; border-radius: 14px; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: grid; place-items: center; font-size: 22px;
+    box-shadow: 0 8px 24px var(--glow);
+  }
+
+  .header-text h1 {
+    font-size: 1.65rem; font-weight: 900; letter-spacing: -0.5px; line-height: 1;
+  }
+
+  .header-text h1 em {
+    font-style: normal;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .header-text p { font-size: 0.72rem; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 4px; }
+
+  /* Layout: sidebar + main */
+  .layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 20px;
+    align-items: start;
+    animation: fadeUp 0.5s ease 0.1s both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (max-width: 680px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  /* Sidebar */
+  .sidebar { display: flex; flex-direction: column; gap: 14px; }
+
+  /* Card */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 18px; padding: 18px;
+  }
+
+  .card-label {
+    font-size: 0.66rem; font-family: 'DM Mono', monospace;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 1.3px;
+    margin-bottom: 11px;
+  }
+
+  /* Room input */
+  .room-input {
+    width: 100%; background: var(--surface);
+    border: 1.5px solid var(--border); border-radius: 12px;
+    padding: 14px 16px; color: var(--text);
+    font-family: 'DM Mono', monospace; font-size: 1.3rem;
+    font-weight: 500; letter-spacing: 4px; outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    text-transform: uppercase; text-align: center;
+    margin-bottom: 10px;
+  }
+
+  .room-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,198,255,0.1);
+  }
+
+  /* Status */
+  .status {
+    display: flex; align-items: center; gap: 9px;
+    padding: 11px 14px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 12px;
+    font-size: 0.75rem; font-family: 'DM Mono', monospace; color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--muted); flex-shrink: 0; transition: all 0.3s;
+  }
+  .dot.live { background: var(--green); box-shadow: 0 0 10px var(--green); animation: blink 2s infinite; }
+  .dot.busy { background: var(--orange); box-shadow: 0 0 8px var(--orange); animation: blink 1s infinite; }
+  .dot.err  { background: var(--red); }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Buttons */
+  .btn-go {
+    width: 100%; padding: 16px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; border-radius: 14px;
+    color: #fff; font-family: 'Outfit', sans-serif;
+    font-weight: 800; font-size: 1rem;
+    cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 5px 20px var(--glow);
+  }
+
+  .btn-go:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 30px var(--glow); }
+  .btn-go:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
+  .btn-stop {
+    width: 100%; padding: 14px;
+    background: rgba(255,68,102,0.1); border: 1.5px solid rgba(255,68,102,0.3);
+    border-radius: 14px; color: var(--red);
+    font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 0.95rem;
+    cursor: pointer; transition: all 0.2s;
+  }
+
+  .btn-stop:hover { background: rgba(255,68,102,0.18); }
+
+  /* Fullscreen btn */
+  .btn-fs {
+    width: 100%; padding: 12px;
+    background: rgba(0,198,255,0.08); border: 1px solid rgba(0,198,255,0.2);
+    border-radius: 12px; color: var(--accent);
+    font-family: 'Outfit', sans-serif; font-weight: 600; font-size: 0.88rem;
+    cursor: pointer; transition: all 0.2s;
+  }
+
+  .btn-fs:hover { background: rgba(0,198,255,0.15); }
+
+  /* Info steps */
+  .info-steps { display: flex; flex-direction: column; gap: 9px; }
+
+  .istep {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 12px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 10px;
+  }
+
+  .inum {
+    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: grid; place-items: center;
+    font-size: 0.65rem; font-weight: 800; color: #fff;
+  }
+
+  .istep p { font-size: 0.78rem; color: var(--text); line-height: 1.5; }
+  .istep p strong { color: var(--accent); }
+
+  /* Main video area */
+  .main { display: flex; flex-direction: column; gap: 14px; }
+
+  .video-wrap {
+    background: #000; border-radius: 18px; overflow: hidden;
+    aspect-ratio: 16/9; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border);
+  }
+
+  video { width: 100%; height: 100%; object-fit: contain; display: none; }
+  video.show { display: block; }
+
+  /* Placeholder */
+  .v-ph {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px;
+    color: var(--muted);
+  }
+
+  .v-ph .big { font-size: 52px; opacity: 0.2; }
+  .v-ph h3 { font-size: 1rem; font-weight: 700; color: var(--muted); }
+  .v-ph p { font-size: 0.78rem; color: var(--muted); opacity: 0.7; }
+
+  /* Connecting overlay */
+  .connecting-overlay {
+    position: absolute; inset: 0; background: rgba(4,8,15,0.85);
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    border-radius: 18px;
+  }
+
+  .connecting-overlay.show { display: flex; }
+
+  .big-spin {
+    width: 48px; height: 48px;
+    border: 3px solid rgba(0,198,255,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%; animation: rotate 0.9s linear infinite;
+  }
+
+  @keyframes rotate { to { transform: rotate(360deg); } }
+
+  .connecting-overlay p { font-size: 0.85rem; color: var(--accent); font-family: 'DM Mono', monospace; }
+
+  /* Live bar */
+  .live-bar {
+    display: none; align-items: center; justify-content: space-between;
+    padding: 10px 16px; background: rgba(0,255,170,0.07);
+    border: 1px solid rgba(0,255,170,0.2); border-radius: 12px;
+  }
+
+  .live-bar.show { display: flex; }
+
+  .live-left { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--green); font-family: 'DM Mono', monospace; }
+  .live-ldot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: blink 1.5s infinite; }
+
+  /* Spinner inline */
+  .spin {
+    display: inline-block; width: 11px; height: 11px;
+    border: 2px solid rgba(0,198,255,0.3); border-top-color: var(--accent);
+    border-radius: 50%; animation: rotate 0.7s linear infinite;
+    vertical-align: middle; margin-right: 5px;
+  }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div class="header-left">
+      <div class="icon-box">🖥️</div>
+      <div class="header-text">
+        <h1><em>Viewer</em></h1>
+        <p>watch phone screen live</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+
+      <div class="card">
+        <div class="card-label">Room Code</div>
+        <input class="room-input" id="room" type="text" placeholder="ABC123" maxlength="8" autocomplete="off" spellcheck="false" />
+        <button class="btn-go" id="btn-watch" onclick="startViewing()">👁 Watch Now</button>
+      </div>
+
+      <div class="status">
+        <div class="dot" id="dot"></div>
+        <span id="status-text">Enter room code from caster phone</span>
+      </div>
+
+      <button class="btn-stop hidden" id="btn-stop" onclick="stopViewing()">⏹ Disconnect</button>
+
+      <button class="btn-fs hidden" id="btn-fs" onclick="goFullscreen()">⛶ Fullscreen</button>
+
+      <div class="card">
+        <div class="card-label">How to connect</div>
+        <div class="info-steps">
+          <div class="istep"><div class="inum">1</div><p>Open <strong>caster.html</strong> on your phone</p></div>
+          <div class="istep"><div class="inum">2</div><p>Note the <strong>Room Code</strong> shown there</p></div>
+          <div class="istep"><div class="inum">3</div><p>Type same code here → tap <strong>Watch Now</strong></p></div>
+          <div class="istep"><div class="inum">4</div><p>Stream starts <strong>automatically</strong> 🎉</p></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Main video -->
+    <div class="main">
+
+      <div class="video-wrap" id="video-wrap">
+        <video id="stream" autoplay playsinline></video>
+
+        <div class="v-ph" id="v-ph">
+          <div class="big">📡</div>
+          <h3>No Stream Yet</h3>
+          <p>Enter a room code and tap Watch Now</p>
+        </div>
+
+        <div class="connecting-overlay" id="conn-overlay">
+          <div class="big-spin"></div>
+          <p id="overlay-text">Connecting to room...</p>
+        </div>
+      </div>
+
+      <div class="live-bar" id="live-bar">
+        <div class="live-left">
+          <div class="live-ldot"></div>
+          LIVE STREAM — Phone screen
+        </div>
+        <span style="font-size:0.72rem; color:var(--muted); font-family:'DM Mono',monospace">WebRTC • Firebase</span>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, get, onValue, remove, push } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC-EU6aM319V72dlXtoiwJkhZMVjxzbJYo",
+  authDomain: "one-plus-9bd30.firebaseapp.com",
+  databaseURL: "https://one-plus-9bd30-default-rtdb.firebaseio.com",
+  projectId: "one-plus-9bd30",
+  storageBucket: "one-plus-9bd30.firebasestorage.app",
+  messagingSenderId: "44046061010",
+  appId: "1:44046061010:web:01e808037480b56d114c0b"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+const iceConfig = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+  ]
+};
+
+let pc = null, room = null;
+let iceUnsub = null;
+
+function setStatus(text, state) {
+  document.getElementById('status-text').innerHTML = text;
+  const d = document.getElementById('dot');
+  d.className = 'dot' + (state === 'live' ? ' live' : state === 'busy' ? ' busy' : state === 'err' ? ' err' : '');
+}
+
+function showOverlay(text) {
+  document.getElementById('overlay-text').textContent = text;
+  document.getElementById('conn-overlay').classList.add('show');
+}
+
+function hideOverlay() {
+  document.getElementById('conn-overlay').classList.remove('show');
+}
+
+window.startViewing = async () => {
+  room = document.getElementById('room').value.trim().toUpperCase();
+  if (!room) { alert('Please enter the Room Code from the caster phone'); return; }
+
+  document.getElementById('btn-watch').disabled = true;
+  setStatus('<span class="spin"></span>Searching for room...', 'busy');
+  showOverlay('Looking for room ' + room + '...');
+  document.getElementById('v-ph').classList.add('hidden');
+
+  try {
+    // Poll for offer (wait up to 30s)
+    const offer = await new Promise((resolve, reject) => {
+      let tries = 0;
+      const poll = async () => {
+        const snap = await get(ref(db, `rooms/${room}/offer`));
+        if (snap.exists()) { resolve(snap.val()); return; }
+        tries++;
+        if (tries > 30) { reject(new Error(`Room "${room}" not found. Make sure the caster started first.`)); return; }
+        document.getElementById('overlay-text').textContent = `Waiting for caster... (${tries}s)`;
+        setTimeout(poll, 1000);
+      };
+      poll();
+    });
+
+    showOverlay('Room found! Establishing connection...');
+    setStatus('<span class="spin"></span>Room found, connecting...', 'busy');
+
+    pc = new RTCPeerConnection(iceConfig);
+
+    pc.ontrack = (e) => {
+      const vid = document.getElementById('stream');
+      vid.srcObject = e.streams[0];
+      vid.classList.add('show');
+      hideOverlay();
+      document.getElementById('live-bar').classList.add('show');
+      document.getElementById('btn-fs').classList.remove('hidden');
+      setStatus('🎉 Live! Watching phone screen', 'live');
+    };
+
+    pc.onicecandidate = ({ candidate }) => {
+      if (candidate) push(ref(db, `rooms/${room}/view-ice`), candidate.toJSON());
+    };
+
+    pc.onconnectionstatechange = () => {
+      const s = pc.connectionState;
+      if (s === 'disconnected' || s === 'failed') {
+        setStatus('⚠️ Caster disconnected', 'err');
+        document.getElementById('live-bar').classList.remove('show');
+        hideOverlay();
+      }
+    };
+
+    await pc.setRemoteDescription(new RTCSessionDescription(offer));
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    await set(ref(db, `rooms/${room}/answer`), { type: answer.type, sdp: answer.sdp });
+
+    // Listen for caster ICE candidates
+    iceUnsub = onValue(ref(db, `rooms/${room}/cast-ice`), snap => {
+      if (snap.exists()) snap.forEach(c => pc?.addIceCandidate(new RTCIceCandidate(c.val())).catch(() => {}));
+    });
+
+    document.getElementById('btn-watch').classList.add('hidden');
+    document.getElementById('btn-stop').classList.remove('hidden');
+
+  } catch (err) {
+    setStatus('❌ ' + err.message, 'err');
+    hideOverlay();
+    document.getElementById('v-ph').classList.remove('hidden');
+    document.getElementById('btn-watch').disabled = false;
+  }
+};
+
+window.stopViewing = () => {
+  if (pc) { pc.close(); pc = null; }
+  if (iceUnsub) { iceUnsub(); iceUnsub = null; }
+
+  const vid = document.getElementById('stream');
+  vid.srcObject = null; vid.classList.remove('show');
+
+  document.getElementById('v-ph').classList.remove('hidden');
+  document.getElementById('live-bar').classList.remove('show');
+  document.getElementById('btn-watch').classList.remove('hidden');
+  document.getElementById('btn-watch').disabled = false;
+  document.getElementById('btn-stop').classList.add('hidden');
+  document.getElementById('btn-fs').classList.add('hidden');
+  hideOverlay();
+  setStatus('Disconnected. Enter room code to watch again.', '');
+  room = null;
+};
+
+window.goFullscreen = () => {
+  const wrap = document.getElementById('video-wrap');
+  if (wrap.requestFullscreen) wrap.requestFullscreen();
+  else if (wrap.webkitRequestFullscreen) wrap.webkitRequestFullscreen();
+};
+
+// Allow pressing Enter in room input
+document.getElementById('room').addEventListener('keydown', e => {
+  if (e.key === 'Enter') window.startViewing();
+});
+</script>
+</body>
+</html>

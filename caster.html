@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>📱 Caster — Share Your Screen</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@400;600;700;900&display=swap');
+
+  :root {
+    --bg: #060608;
+    --surface: #0f0f14;
+    --card: #141419;
+    --border: #1f1f2b;
+    --accent: #ff6b35;
+    --accent2: #ff3d71;
+    --glow: rgba(255,107,53,0.18);
+    --text: #f0ece8;
+    --muted: #5a5570;
+    --green: #0dff8c;
+    --red: #ff3d71;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  /* Mesh background */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(255,107,53,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 90% 90%, rgba(255,61,113,0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .wrap {
+    position: relative; z-index: 1;
+    max-width: 480px; margin: 0 auto;
+    padding: 28px 18px 40px;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+
+  /* Header */
+  .header {
+    display: flex; align-items: center; gap: 14px;
+    animation: slideDown 0.5s ease both;
+  }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .icon-box {
+    width: 52px; height: 52px; border-radius: 16px; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: grid; place-items: center; font-size: 24px;
+    box-shadow: 0 8px 24px var(--glow);
+  }
+
+  .header-text h1 {
+    font-size: 1.7rem; font-weight: 900; letter-spacing: -0.5px;
+    line-height: 1;
+  }
+
+  .header-text h1 em {
+    font-style: normal;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .header-text p {
+    font-size: 0.75rem; color: var(--muted);
+    font-family: 'DM Mono', monospace; margin-top: 4px;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px; padding: 20px;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card:nth-child(2) { animation-delay: 0.08s; }
+  .card:nth-child(3) { animation-delay: 0.14s; }
+  .card:nth-child(4) { animation-delay: 0.20s; }
+
+  .card-label {
+    font-size: 0.68rem; font-family: 'DM Mono', monospace;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px;
+    margin-bottom: 12px;
+  }
+
+  /* Room code input */
+  .room-row { display: flex; gap: 8px; align-items: stretch; }
+
+  .room-input {
+    flex: 1; background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 12px; padding: 14px 16px;
+    color: var(--text); font-family: 'DM Mono', monospace;
+    font-size: 1.3rem; font-weight: 500; letter-spacing: 4px;
+    outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    text-transform: uppercase; width: 0;
+  }
+
+  .room-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(255,107,53,0.12);
+  }
+
+  .btn-rand {
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 12px; padding: 0 16px;
+    color: var(--text); font-size: 1.1rem;
+    cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+  }
+
+  .btn-rand:hover { border-color: var(--accent); background: rgba(255,107,53,0.08); }
+
+  /* Status bar */
+  .status {
+    display: flex; align-items: center; gap: 10px;
+    padding: 13px 16px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 14px;
+    font-size: 0.8rem; font-family: 'DM Mono', monospace; color: var(--muted);
+  }
+
+  .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--muted); flex-shrink: 0; transition: all 0.3s;
+  }
+  .dot.live { background: var(--green); box-shadow: 0 0 10px var(--green); animation: blink 2s infinite; }
+  .dot.busy { background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: blink 1s infinite; }
+  .dot.err  { background: var(--red); }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Video preview */
+  .video-box {
+    background: #000; border-radius: 16px; overflow: hidden;
+    aspect-ratio: 9/16; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border);
+    max-height: 320px;
+  }
+
+  video { width: 100%; height: 100%; object-fit: contain; display: none; }
+  video.show { display: block; }
+
+  .v-ph {
+    text-align: center; color: var(--muted);
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 8px;
+  }
+  .v-ph .big { font-size: 40px; opacity: 0.3; }
+  .v-ph span { font-size: 0.78rem; line-height: 1.5; }
+
+  /* Buttons */
+  .btn-go {
+    width: 100%; padding: 18px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+    border: none; border-radius: 16px;
+    color: #fff; font-family: 'Outfit', sans-serif;
+    font-weight: 800; font-size: 1.05rem; letter-spacing: 0.3px;
+    cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 6px 24px var(--glow);
+  }
+
+  .btn-go:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 32px var(--glow); }
+  .btn-go:active:not(:disabled) { transform: translateY(0); }
+  .btn-go:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
+  .btn-stop {
+    width: 100%; padding: 16px;
+    background: rgba(255,61,113,0.1); border: 1.5px solid rgba(255,61,113,0.3);
+    border-radius: 16px; color: var(--red);
+    font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 1rem;
+    cursor: pointer; transition: all 0.2s;
+  }
+
+  .btn-stop:hover { background: rgba(255,61,113,0.18); }
+
+  /* Live stats */
+  .live-badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: rgba(13,255,140,0.1); border: 1px solid rgba(13,255,140,0.25);
+    border-radius: 30px; padding: 6px 14px;
+    font-size: 0.72rem; font-family: 'DM Mono', monospace; color: var(--green);
+    animation: fadeUp 0.4s ease both;
+  }
+
+  .live-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green); animation: blink 1.5s infinite;
+  }
+
+  /* Spinner */
+  .spin {
+    display: inline-block; width: 13px; height: 13px;
+    border: 2px solid rgba(255,107,53,0.3); border-top-color: var(--accent);
+    border-radius: 50%; animation: rotate 0.7s linear infinite;
+    vertical-align: middle; margin-right: 6px;
+  }
+  @keyframes rotate { to { transform: rotate(360deg); } }
+
+  .hidden { display: none !important; }
+
+  /* Tips */
+  .tip {
+    font-size: 0.75rem; color: var(--muted); line-height: 1.7;
+    padding: 12px 14px; background: var(--surface);
+    border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0;
+  }
+
+  .tip strong { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="icon-box">📱</div>
+    <div class="header-text">
+      <h1><em>Caster</em></h1>
+      <p>share your screen live</p>
+    </div>
+  </div>
+
+  <!-- Room Code -->
+  <div class="card">
+    <div class="card-label">Room Code</div>
+    <div class="room-row">
+      <input class="room-input" id="room" type="text" placeholder="ABC123" maxlength="8" autocomplete="off" spellcheck="false" />
+      <button class="btn-rand" onclick="genCode()" title="Random code">🎲</button>
+    </div>
+    <div class="tip" style="margin-top:12px">
+      <strong>Share this code</strong> with the viewer device. They enter the same code in <strong>viewer.html</strong> to watch your screen.
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="status">
+    <div class="dot" id="dot"></div>
+    <span id="status-text">Enter room code and tap Start</span>
+  </div>
+
+  <!-- Video Preview -->
+  <div class="card" style="padding:0; overflow:hidden;">
+    <div class="video-box">
+      <video id="preview" muted autoplay playsinline></video>
+      <div class="v-ph" id="v-ph">
+        <div class="big">📺</div>
+        <span>Screen preview<br>appears here</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live badge (hidden until connected) -->
+  <div class="live-badge hidden" id="live-badge">
+    <div class="live-dot"></div>
+    LIVE — Viewer is watching
+  </div>
+
+  <!-- Buttons -->
+  <button class="btn-go" id="btn-start" onclick="startCasting()">▶ Start Casting</button>
+  <button class="btn-stop hidden" id="btn-stop" onclick="stopCasting()">⏹ Stop & End Session</button>
+
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, onValue, remove, push } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC-EU6aM319V72dlXtoiwJkhZMVjxzbJYo",
+  authDomain: "one-plus-9bd30.firebaseapp.com",
+  databaseURL: "https://one-plus-9bd30-default-rtdb.firebaseio.com",
+  projectId: "one-plus-9bd30",
+  storageBucket: "one-plus-9bd30.firebasestorage.app",
+  messagingSenderId: "44046061010",
+  appId: "1:44046061010:web:01e808037480b56d114c0b"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+const iceConfig = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+  ]
+};
+
+let pc = null, stream = null, room = null;
+let answerUnsub = null, iceUnsub = null;
+
+window.genCode = () => {
+  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += c[Math.floor(Math.random() * c.length)];
+  document.getElementById('room').value = code;
+};
+
+function setStatus(text, state) {
+  document.getElementById('status-text').innerHTML = text;
+  const d = document.getElementById('dot');
+  d.className = 'dot' + (state === 'live' ? ' live' : state === 'busy' ? ' busy' : state === 'err' ? ' err' : '');
+}
+
+window.startCasting = async () => {
+  room = document.getElementById('room').value.trim().toUpperCase();
+  if (!room) { alert('Please enter a Room Code first'); return; }
+
+  document.getElementById('btn-start').disabled = true;
+  setStatus('<span class="spin"></span>Requesting screen access...', 'busy');
+
+  try {
+    // Try screen share, fallback to camera
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true });
+    } catch {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: true
+      });
+    }
+
+    // Show preview
+    const vid = document.getElementById('preview');
+    vid.srcObject = stream; vid.classList.add('show');
+    document.getElementById('v-ph').classList.add('hidden');
+    document.getElementById('btn-start').classList.add('hidden');
+    document.getElementById('btn-stop').classList.remove('hidden');
+
+    // Clear old room data
+    await remove(ref(db, `rooms/${room}`));
+
+    // Create peer connection
+    pc = new RTCPeerConnection(iceConfig);
+    stream.getTracks().forEach(t => pc.addTrack(t, stream));
+
+    // Push ICE candidates to Firebase
+    pc.onicecandidate = ({ candidate }) => {
+      if (candidate) push(ref(db, `rooms/${room}/cast-ice`), candidate.toJSON());
+    };
+
+    pc.onconnectionstatechange = () => {
+      const s = pc.connectionState;
+      if (s === 'connected') {
+        setStatus('🎉 Viewer connected — streaming live!', 'live');
+        document.getElementById('live-badge').classList.remove('hidden');
+      } else if (s === 'connecting') {
+        setStatus('<span class="spin"></span>Viewer found, connecting...', 'busy');
+      } else if (s === 'disconnected' || s === 'failed') {
+        setStatus('⚠️ Viewer disconnected', 'err');
+        document.getElementById('live-badge').classList.add('hidden');
+      }
+    };
+
+    // Create & store offer
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await set(ref(db, `rooms/${room}/offer`), { type: offer.type, sdp: offer.sdp });
+
+    setStatus(`<span class="spin"></span>Waiting for viewer on room <b>${room}</b>...`, 'busy');
+
+    // Listen for answer from viewer
+    answerUnsub = onValue(ref(db, `rooms/${room}/answer`), async snap => {
+      if (snap.exists() && pc && !pc.currentRemoteDescription) {
+        await pc.setRemoteDescription(new RTCSessionDescription(snap.val()));
+      }
+    });
+
+    // Listen for viewer's ICE candidates
+    iceUnsub = onValue(ref(db, `rooms/${room}/view-ice`), snap => {
+      if (snap.exists()) snap.forEach(c => pc?.addIceCandidate(new RTCIceCandidate(c.val())).catch(() => {}));
+    });
+
+    // If screen share ends natively
+    stream.getTracks().forEach(t => { t.onended = stopCasting; });
+
+  } catch (err) {
+    setStatus('❌ ' + err.message, 'err');
+    document.getElementById('btn-start').disabled = false;
+    document.getElementById('btn-start').classList.remove('hidden');
+    document.getElementById('btn-stop').classList.add('hidden');
+  }
+};
+
+window.stopCasting = async () => {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (pc) { pc.close(); pc = null; }
+  if (answerUnsub) { answerUnsub(); answerUnsub = null; }
+  if (iceUnsub) { iceUnsub(); iceUnsub = null; }
+  if (room) { await remove(ref(db, `rooms/${room}`)); room = null; }
+
+  const vid = document.getElementById('preview');
+  vid.srcObject = null; vid.classList.remove('show');
+  document.getElementById('v-ph').classList.remove('hidden');
+  document.getElementById('btn-start').classList.remove('hidden');
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('btn-stop').classList.add('hidden');
+  document.getElementById('live-badge').classList.add('hidden');
+  setStatus('Session ended. Ready to cast again.', '');
+};
+
+// Auto-generate code on load
+genCode();
+</script>
+</body>
+</html>
